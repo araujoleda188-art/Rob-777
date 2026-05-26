@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Estúdio de Padrões - Aviator</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { background-color: #101010; color: #e0e0e0; font-family: sans-serif; padding-bottom: 60px; overflow-x: hidden; }
+        header { background-color: #1a1a1a; padding: 15px; text-align: center; border-bottom: 2px solid #ff0033; }
+        header h1 { color: #ff0033; font-size: 18px; text-transform: uppercase; }
+
+        /* Abas de Navegação */
+        .tabs-nav { display: flex; background-color: #222; position: sticky; top: 0; z-index: 100; border-bottom: 1px solid #333; }
+        .tab-btn { flex: 1; padding: 15px; background: none; border: none; color: #aaa; font-size: 14px; font-weight: bold; cursor: pointer; text-align: center; border-bottom: 3px solid transparent; transition: 0.3s; }
+        .tab-btn.active { color: #9933ff; border-bottom: 3px solid #9933ff; background-color: #2a2a2a; }
+
+        /* Conteúdo das Abas */
+        .tab-content { display: none; padding: 15px; width: 100%; }
+        .tab-content.active { display: block; animation: fadeIn 0.5s; }
+
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        /* Formulário de Armazenamento */
+        .upload-section { background-color: #1a1a1a; padding: 15px; border-radius: 8px; border: 1px solid #333; margin-bottom: 20px; }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; color: #ccc; font-size: 14px; margin-bottom: 5px; }
+        input[type="file"] { width: 100%; padding: 10px; background: #080808; border: 1px solid #444; color: #fff; border-radius: 4px; }
+        input[type="text"] { width: 100%; padding: 12px; background: #080808; border: 1px solid #444; color: #fff; border-radius: 4px; }
+        .btn-save { width: 100%; padding: 12px; background-color: #ff0033; border: none; color: white; font-size: 16px; font-weight: bold; border-radius: 4px; cursor: pointer; text-transform: uppercase; }
+
+        /* Barra de Busca (Nova ferramenta) */
+        .search-box { width: 100%; padding: 12px; background: #1a1a1a; border: 2px solid #9933ff; color: #fff; border-radius: 6px; font-size: 14px; margin-bottom: 15px; outline: none; }
+        .search-box::placeholder { color: #666; }
+
+        /* Galeria de Prints */
+        .prints-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+        .print-card { background-color: #1a1a1a; border-radius: 4px; border: 1px solid #333; overflow: hidden; position: relative; }
+        .print-card img { width: 100%; height: auto; display: block; cursor: pointer; }
+        .print-info { padding: 8px; font-size: 12px; }
+        .print-id { color: #9933ff; font-weight: bold; word-break: break-all; }
+        .print-date { color: #888; font-size: 10px; }
+        .btn-delete { background: #444; color: #eee; border: none; padding: 4px 8px; border-radius: 2px; font-size: 10px; cursor: pointer; margin-top: 5px; width: 100%; }
+
+        /* Aba de Padrões */
+        .patterns-list { display: flex; flex-direction: column; gap: 15px; }
+        .pattern-item { background-color: #1a1a1a; padding: 10px; border-radius: 8px; border-left: 4px solid #9933ff; }
+        .pattern-item img { width: 100%; height: auto; border-radius: 4px; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Pattern Studio v1.5</h1>
+    </header>
+
+    <nav class="tabs-nav">
+        <button class="tab-btn active" onclick="alterarAba(event, 'aba-armazenar')">1. Armazenar</button>
+        <button class="tab-btn" onclick="alterarAba(event, 'aba-padroes')">2. Padrões (Buscar)</button>
+    </nav>
+
+    <div id="aba-armazenar" class="tab-content active">
+        <div class="upload-section">
+            <div class="form-group">
+                <label>Carregar Print da Rodada:</label>
+                <input type="file" id="campo-imagem" accept="image/*">
+            </div>
+            <div class="form-group">
+                <label>Dica para Busca (Ex: ID 455, 3 baixas, vela rosa):</label>
+                <input type="text" id="campo-id" placeholder="Use palavras fáceis de pesquisar depois">
+            </div>
+            <button class="btn-save" onclick="salvarNovoPrint()">Salvar no Banco de Dados</button>
+        </div>
+
+        <h3>Seu Histórico Geral</h3>
+        <br>
+        <div id="grid-prints" class="prints-grid"></div>
+    </div>
+
+    <div id="aba-padroes" class="tab-content">
+        <input type="text" id="campo-busca" class="search-box" placeholder="Digite o ID ou o padrão para comparar..." oninput="filtrarPadroes()">
+        
+        <div id="lista-padroes" class="patterns-list"></div>
+    </div>
+
+    <script>
+        function alterarAba(event, nomeAba) {
+            const conteudos = document.querySelectorAll('.tab-content');
+            conteudos.forEach(content => content.classList.remove('active'));
+
+            const botoes = document.querySelectorAll('.tab-btn');
+            botoes.forEach(btn => btn.classList.remove('active'));
+
+            document.getElementById(nomeAba).classList.add('active');
+            event.currentTarget.classList.add('active');
+
+            if(nomeAba === 'aba-padroes') {
+                // Limpa o campo de busca e mostra todos os padrões ao abrir a aba
+                document.getElementById('campo-busca').value = '';
+                renderizarListaPadroes();
+            }
+        }
+
+        function salvarNovoPrint() {
+            const inputImagem = document.getElementById('campo-imagem');
+            const inputId = document.getElementById('campo-id');
+
+            if (!inputImagem.files[0]) {
+                alert('Por favor, selecione uma imagem antes de salvar.');
+                return;
+            }
+
+            const arquivo = inputImagem.files[0];
+            const leitor = new FileReader();
+
+            leitor.onloadend = function() {
+                const dadosPrint = {
+                    idUnico: Date.now(),
+                    identificador: inputId.value || 'Sem descrição',
+                    imagemBase64: leitor.result,
+                    data: new Date().toLocaleString('pt-BR')
+                };
+
+                let bancoDados = JSON.parse(localStorage.getItem('aviator_patterns')) || [];
+                bancoDados.push(dadosPrint);
+                localStorage.setItem('aviator_patterns', JSON.stringify(bancoDados));
+
+                inputImagem.value = '';
+                inputId.value = '';
+
+                alert('Salvo com sucesso! Use a aba 2 para filtrar.');
+                renderizarGridPrints();
+            }
+
+            leitor.readAsDataURL(arquivo);
+        }
+
+        function renderizarGridPrints() {
+            const grid = document.getElementById('grid-prints');
+            grid.innerHTML = '';
+            const bancoDados = JSON.parse(localStorage.getItem('aviator_patterns')) || [];
+
+            if (bancoDados.length === 0) {
+                grid.innerHTML = '<p style="color:#666; font-size:12px;">Nenhum registro.</p>';
+                return;
+            }
+
+            bancoDados.slice().reverse().forEach(item => {
+                grid.innerHTML += `
+                    <div class="print-card">
+                        <img src="${item.imagemBase64}" alt="Print" onclick="window.open(this.src)">
+                        <div class="print-info">
+                            <div class="print-id">${item.identificador}</div>
+                            <div class="print-date">${item.data}</div>
+                            <button class="btn-delete" onclick="deletarRegistro(${item.idUnico})">Apagar</button>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        // Renderiza a lista completa ou filtrada na Aba 2
+        function renderizarListaPadroes(filtro = '') {
+            const lista = document.getElementById('lista-padroes');
+            lista.innerHTML = '';
+            const bancoDados = JSON.parse(localStorage.getItem('aviator_patterns')) || [];
+
+            // Filtra os itens com base no texto digitado (ignora letras maiúsculas/minúsculas)
+            const itensFiltrados = bancoDados.filter(item => 
+                item.identificador.toLowerCase().includes(filtro.toLowerCase())
+            );
+
+            if (itensFiltrados.length === 0) {
+                lista.innerHTML = '<p style="color:#666; font-size:12px;">Nenhum padrão correspondente encontrado.</p>';
+                return;
+            }
+
+            itensFiltrados.reverse().forEach(item => {
+                lista.innerHTML += `
+                    <div class="pattern-item">
+                        <div style="display:flex; justify-content:space-between; font-size:11px;">
+                            <span style="color:#9933ff; font-weight:bold;">${item.identificador}</span>
+                            <span style="color:#666;">${item.data}</span>
+                        </div>
+                        <img src="${item.imagemBase64}" alt="Padrão">
+                    </div>
+                `;
+            });
+        }
+
+        // Função chamada sempre que o usuário digita algo na barra de busca
+        function filtrarPadroes() {
+            const textoBusca = document.getElementById('campo-busca').value;
+            renderizarListaPadroes(textoBusca);
+        }
+
+        function deletarRegistro(idUnico) {
+            if (confirm('Deseja apagar este registro permanentemente?')) {
+                let bancoDados = JSON.parse(localStorage.getItem('aviator_patterns')) || [];
+                bancoDados = bancoDados.filter(item => item.idUnico !== idUnico);
+                localStorage.setItem('aviator_patterns', JSON.stringify(bancoDados));
+                renderizarGridPrints();
+            }
+        }
+
+        window.onload = renderizarGridPrints;
+    </script>
+</body>
+</html>
